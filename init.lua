@@ -110,6 +110,7 @@ local function file_type()
     local icons = {
         lua = "\u{e620} ",    -- nf-seti-lua
         python = "\u{e606} ", -- nf-seti-python
+        plaintex = "\u{e69b} ",    -- nf-seti-tex
         tex = "\u{e69b} ",    -- nf-seti-tex
         markdown  = "\u{e609} ",    -- nf-seti-markdown
     }
@@ -224,7 +225,7 @@ vim.keymap.set("n", "<C-Down>", ":resize -2<CR>", { desc = "Decrease window heig
 vim.keymap.set("n", "<C-Right>", ":vertical resize +2<CR>", { desc = "Increase window width" })
 vim.keymap.set("n", "<C-Left>",  ":vertical resize -2<CR>", { desc = "Decrease window width" })
 
--- escape from terminal mode using escape
+-- window switching when in terminal mode
 vim.keymap.set("t", "<C-h>", "<C-\\><C-n><C-w>h", { desc = "Move to left window (terminal mode)" })
 vim.keymap.set("t", "<C-j>", "<C-\\><C-n><C-w>j", { desc = "Move to bottom window (terminal mode)" })
 vim.keymap.set("t", "<C-l>", "<C-\\><C-n><C-w>l", { desc = "Move to right window (terminal mode)" })
@@ -266,7 +267,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 -- disable some things when the file type is not code
 vim.api.nvim_create_autocmd("FileType", {
     group = augroup,
-    pattern = { "markdown", "text", "gitcommit" },
+    pattern = { "markdown", "text", "gitcommit", "plaintex", "tex" },
     callback = function()
         vim.opt_local.wrap = true
         vim.opt_local.linebreak = true
@@ -396,7 +397,7 @@ require("nvim-tree").setup({
         group_empty = true,
     },
     filters = {
-        dotfiles = true,
+        dotfiles = false,
     },
 })
 
