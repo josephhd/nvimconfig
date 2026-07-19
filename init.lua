@@ -251,6 +251,8 @@ vim.keymap.set("n", "k", function()
     return vim.v.count == 0 and "gk" or "k"
 end, { expr = true, silent = true, desc = "Up (wrap aware)" })
 
+-- escaping search with esc
+vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>", { desc = "Clear search highlights." })
 
 -- auto functions
 
@@ -469,6 +471,12 @@ packadd("nvim-tree.lua")
 
 -- LSP
 packadd("nvim-lspconfig")
+-- some default lsps that are useful
+--
+vim.lsp.config("ty", {}) -- fast python LSP
+vim.lsp.config("texlab", {}) -- LaTex 
+vim.lsp.config("luau-lsp", {}) -- Lua 
+
 packadd("mason.nvim")
 require("mason").setup()
 
@@ -485,6 +493,11 @@ require("blink.cmp").setup(
         completion = {
             documentation = { auto_show = true },
             menu = { auto_show = true },
+            trigger = { 
+                show_on_keyword = true,
+                show_on_trigger_character = true,
+                show_on_blocked_trigger_characters = { ' ', '\n', '\t' },
+            },
         },
         fuzzy = {
             implementation = "prefer_rust",
