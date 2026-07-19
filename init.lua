@@ -23,7 +23,7 @@ vim.opt.hlsearch = true -- highlight search matches
 vim.opt.incsearch = true -- show matches as you type
 
 vim.opt.signcolumn = "yes" -- always show a sign column
-vim.opt.colorcolumn = "100" -- show a column at 100 characters
+vim.opt.colorcolumn = "120" -- show a column at 100 characters
 vim.opt.showmatch = true -- highlights matching brackets
 vim.opt.cmdheight = 1 -- comamnd line height
 vim.opt.completeopt = "menuone,noinsert,noselect" -- completion options
@@ -33,8 +33,8 @@ vim.opt.pumblend = 10 -- popup menu transparency
 vim.opt.winblend = 0  -- floating window transparency
 vim.opt.conceallevel = 0 -- do not high markup
 vim.opt.concealcursor = "" -- do not hide cursorline in markup
-vim.opt.lazyredraw = true -- do not redraw during macros
-vim.opt.synmaxcol = 300 -- syntax highlight limit
+vim.opt.lazyredraw = false -- do not redraw during macros
+vim.opt.synmaxcol = 1000 -- syntax highlight limit
 vim.opt.fillchars = { eob = " " } -- hide "~" on empty lines
 
 local undodir = vim.fn.expand("~/.vim/undodir")
@@ -275,9 +275,73 @@ vim.api.nvim_create_autocmd("FileType", {
         vim.opt.colorcolumn = "0"
     end,
 })
+-- ================================================================================================
+-- LaTex Auto Compiling
+-- ================================================================================================
+
+local tex_stop_on_warning = false
+local tex_stop_on_error   = true
+local tex_stop_on_undefined = true
+
+local on_exit = function(obj)
+    -- open the log file and check for errors
+
+    search = "undefined fatal stop error"
+    text = string.lower(obj.stdout)
+
+    error = false
+
+    errorlist = '' 
+
+    for line in string.gmatch(text, '([^\r\n]*)\r?\n?') do
+        for w in string.gmatch(search, '%S+') do 
+            if string.find(line, '[%s+]'..w..'[%s+%p]') then 
+                errorlist = errorlist .. '\n' .. line
+                break
+            end
+        end
+    end
+
+    if #errorlist > 0 then 
+        print(errorlist)
+    end
+end
 
 
--- floating terminal nonsense
+vim.api.nvim_create_autocmd("BufWritePost", {
+    group = augroup,
+    pattern = { "*.tex" },
+    callback = function()
+        -- local bdir = vim.fn.expand("./build")
+        local bdir  = "./build"
+        local fpath = vim.api.nvim_buf_get_name(0)
+        -- local name  = vim.fn.fnamemodify(fpath, ":t:r")
+
+        -- when saved, compile the file with name 'main', not the current buffer
+        local name = 'main'
+
+        if vim.fn.isdirectory(bdir) == 0 then 
+            -- build directory if it doesn't exist
+            vim.fn.mkdir(bdir, "p")
+        end
+
+        local pdflatexcmd = "pdflatex --output-directory=" .. bdir .. " " .. name 
+        local bibtexcmd   = "bibtex " .. bdir .. "/" .. name
+
+
+        vim.system(
+            {
+                'powershell', '-c', 'pdflatex', '--output-directory='..bdir, name, '>$null', ';',
+                'powershell', '-c', 'bibtex', bdir..'/'..name, '>$null', ';',
+                'powershell', '-c', 'pdflatex', '--output-directory='..bdir, name, '>$null', ';',
+                'powershell', '-c', 'pdflatex', '--output-directory='..bdir, name,
+            }, {text=true}, on_exit)
+    end,
+})
+
+-- ================================================================================================
+-- Floating Terminal Implementation 
+-- ================================================================================================
 
 vim.api.nvim_create_autocmd("TermClose", {
     group = augroup,
@@ -328,10 +392,10 @@ local function FloatingTerminal()
         border = "rounded",
     })
 
-    -- vim.wo[terminal_state.win].winblend = 0
+    vim.wo[terminal_state.win].winblend = 0
     vim.wo[terminal_state.win].winhighlight = "Normal:FloatingTermNormal,FlatBoard:FloatingTermBorder"
-    -- vim.api.nvim_set_hl(0, "FloatingTermNormal", { bg = "none" })
-    -- vim.api.nvim_set_hl(0, "FloatingTermBoarder", { bg = "none"})
+    vim.api.nvim_set_hl(0, "FloatingTermNormal", { bg = "none" })
+    vim.api.nvim_set_hl(0, "FloatingTermBoarder", { bg = "none"})
     
     local has_terminal = false
     local lines = vim.api.nvim_buf_get_lines(terminal_state.buf, 0, -1, false)
@@ -377,13 +441,61 @@ end, {noremap = true, silent = true, desc = "Close floating terminal" })
 -- plugins
 vim.pack.add({
     "https://github.com/nvim-tree/nvim-tree.lua",
+
+
+    -- LSP
+    "https://github.com/neovim/nvim-lspconfig",
+    "https://github.com/mason-org/mason.nvim", 
+
+    -- Autocomplete and Suggestions
+    {
+        src = "https://github.com/saghen/blink.cmp",
+        version = vim.version.range("1.*"),
+    },
 })
+
+-- want to try oil.nvim instead of nvim-tree: https://github.com/stevearc/oil.nvim
+-- better file management support, can rename, move delete files like it's a buffer
+
+-- need LSP support
+-- mason is basically a graphical package manager, it's a convienence for installing things like LSPs
 
 local function packadd(name)
     vim.cmd("packadd " .. name)
 end
 
+-- Navigation
 packadd("nvim-tree.lua")
+
+-- LSP
+packadd("nvim-lspconfig")
+packadd("mason.nvim")
+require("mason").setup()
+
+-- Autocomplete and Suggestions
+packadd("blink.cmp")
+require("blink.cmp").setup(
+    {
+        keymap = {
+            preset = "none",
+            ["<CR>"] = { "accept", "fallback"},
+            ["<Tab>"] = { "select_next", "fallback"},
+            ["<S-Tab>"] = { "select_prev", "fallback"},
+        },
+        completion = {
+            documentation = { auto_show = true },
+            menu = { auto_show = true },
+        },
+        fuzzy = {
+            implementation = "prefer_rust",
+            prebuilt_binaries = { download = true },
+        },
+    }
+)
+
+vim.lsp.config["*"] = {
+    capabilities = require("blink.cmp").get_lsp_capabilities(),
+}
 
 -- plugin configs
 require("nvim-tree").setup({
@@ -401,6 +513,8 @@ require("nvim-tree").setup({
     },
 })
 
+
 vim.keymap.set("n", "<leader>e", function()
     require("nvim-tree.api").tree.toggle()
 end, { desc = "toggle NvimTree" })
+
